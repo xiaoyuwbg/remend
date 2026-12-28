@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lotmi 双店铺运营控制台</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <strong>Lotmi 双店铺运营控制台</strong>
+        <span class="tag" id="envTag">本地 MVP</span>
+      </div>
+      <div class="topbar-right">
+        <label class="shop-picker">
+          店铺
+          <select id="shopSelect"></select>
+        </label>
+        <span id="killSwitch" class="badge badge-ok">运行中</span>
+        <button id="btnStop" class="btn btn-danger">紧急停止</button>
+        <button id="btnResume" class="btn">恢复</button>
+      </div>
+    </header>
+
+    <div id="warnings" class="warnings"></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="overview">连接与概览</button>
+      <button class="tab" data-tab="products">商品</button>
+      <button class="tab" data-tab="plans">批量计划</button>
+      <button class="tab" data-tab="jobs">任务</button>
+      <button class="tab" data-tab="schedules">定时任务</button>
+      <button class="tab" data-tab="logs">日志</button>
+    </nav>
+
+    <main>
+      <!-- 概览 -->
+      <section class="panel active" id="tab-overview">
+        <div class="grid2">
+          <div class="card">
+            <h2>店铺连接</h2>
+            <div id="shopCards" class="shop-cards"></div>
+            <p class="hint">
+              凭据只从本地 <code>.env</code> 读取，界面与日志只显示脱敏 Client-Id。探测为只读请求。
+            </p>
+          </div>
+          <div class="card">
+            <h2>快捷操作（小批量优先）</h2>
+            <div class="actions">
+              <button class="btn" data-act="probe">① 校验连接与权限</button>
+              <button class="btn" data-act="sync5">② 同步 5 个商品（试跑）</button>
+              <button class="btn" data-act="syncAll">③ 全量/续跑同步</button>
+              <button class="btn" data-act="diagnose">④ 商品体检</button>
+              <button class="btn" data-act="ai">⑤ 生成 AI 建议（5 个）</button>
+              <button class="btn" data-act="report">⑥ 生成运营报告</button>
+            </div>
+            <h3>接口权限矩阵（最近一次探测）</h3>
+            <div id="endpointMatrix" class="matrix"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>运营概览</h2>
+          <div id="overview" class="overview"></div>
+        </div>
+      </section>
+
+      <!-- 商品 -->
+      <section class="panel" id="tab-products">
+        <div class="card">
+          <h2>商品库</h2>
+          <div class="filters">
+            <input id="pq" placeholder="搜索标题 / offer_id / product_id" />
+            <select id="pstatus">
+              <option value="">全部状态</option>
+              <option value="visible">可见</option>
+              <option value="invisible">不可见</option>
+              <option value="archived">已归档</option>
+            </select>
+            <label class="chk"><input type="checkbox" id="pzero" /> 零库存</label>
+            <select id="psort">
+              <option value="updated">最近同步</option>
+              <option value="price_asc">价格升序</option>
+              <option value="price_desc">价格降序</option>
+              <option value="name">按名称</option>
+            </select>
+            <input id="plimit" type="number" value="20" min="1" max="500" />
+            <button class="btn" id="btnSearch">查询</button>
+            <button class="btn btn-ghost" id="btnExport">导出 CSV</button>
+          </div>
+          <div class="table-wrap">
+            <table id="productTable">
+              <thead>
+                <tr>
+                  <th>product_id</th>
+                  <th>offer_id</th>
+                  <th>标题</th>
+                  <th>价格</th>
+                  <th>库存</th>
+                  <th>状态</th>
+                  <th>图片</th>
+                  <th>同步时间</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint" id="productMeta"></p>
+        </div>
+        <div class="card" id="productDetail" hidden></div>
+      </section>
+
+      <!-- 计划 -->
+      <section class="panel" id="tab-plans">
+        <div class="card">
+          <h2>新建变更计划</h2>
+          <div class="filters">
+            <select id="planKind">
+              <option value="price">改价</option>
+              <option value="stock">改库存</option>
+              <option value="archive">归档（下架）</option>
+              <option value="unarchive">还原（上架）</option>
+              <option value="content">改标题/描述（默认禁用）</option>
+            </select>
+            <input id="planPrice" placeholder="新价格，如 1999" />
+            <input id="planPercent" placeholder="或按百分比，如 -10" />
+            <input id="planStock" placeholder="库存数量" />
+            <input id="planWarehouse" placeholder="warehouse_id" />
+            <input id="planLimit" type="number" value="5" min="1" max="200" title="从当前筛选结果取前 N 条" />
+            <button class="btn" id="btnCreatePlan">按当前筛选创建计划</button>
+          </div>
+          <p class="hint">
+            计划只写本地库，不会调用平台写接口。必须 审核通过 → 先 dry_run → 再 test（≤5 条）→ 最后 live（需确认令牌）。
+          </p>
+        </div>
+        <div class="card">
+          <h2>计划列表</h2>
+          <div class="table-wrap">
+            <table id="planTable">
+              <thead>
+                <tr><th>#</th><th>店铺</th><th>类型</th><th>状态</th><th>条数</th><th>可执行</th><th>创建</th><th>操作</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2>工具</h2>
+          <div class="filters">
+            <input id="attrLimit" type="number" value="50" min="1" max="500" title="扫描的商品数（按当前店铺）" />
+            <input id="attrSearch" placeholder="字典关键词，如 нет бренда" style="min-width:200px" />
+            <button class="btn" id="btnAttrReport">导出属性缺口 CSV</button>
+          </div>
+          <p class="hint" id="attrStatus">
+            扫描缺失的必填属性并导出 CSV（候选值来自平台字典）。填好 chosen_value 后可用
+            <code>plan --kind attributes --from-csv</code> 回写；只读操作，不会修改线上商品。
+          </p>
+          <div class="filters">
+            <input id="uploadFile" type="file" accept="image/*" />
+            <button class="btn" id="btnUpload">上传图片拿 URL</button>
+          </div>
+          <p class="hint" id="uploadStatus">
+            平台图片接口只接受公网 https URL。上传成功后可把 URL 用于
+            <code>plan --kind pictures --product id --images URL --append</code>。
+          </p>
+        </div>
+        <div class="card" id="planDetail" hidden></div>
+      </section>
+
+      <!-- 任务 -->
+      <section class="panel" id="tab-jobs">
+        <div class="card">
+          <h2>任务队列</h2>
+          <button class="btn btn-ghost" id="btnRefreshJobs">刷新</button>
+          <div class="table-wrap">
+            <table id="jobTable">
+              <thead>
+                <tr><th>ID</th><th>类型</th><th>店铺</th><th>状态</th><th>进度</th><th>创建</th><th>耗时</th><th>错误</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 定时 -->
+      <section class="panel" id="tab-schedules">
+        <div class="card">
+          <h2>新增定时任务</h2>
+          <div class="filters">
+            <input id="schName" placeholder="任务名称" />
+            <select id="schType">
+              <option value="sync">商品同步</option>
+              <option value="diagnose">商品体检</option>
+              <option value="monitor">运营报告</option>
+            </select>
+            <input id="schInterval" type="number" value="360" min="5" title="间隔分钟" />
+            <button class="btn" id="btnAddSchedule">添加</button>
+          </div>
+          <div class="table-wrap">
+            <table id="scheduleTable">
+              <thead>
+                <tr><th>#</th><th>名称</th><th>类型</th><th>店铺</th><th>间隔(分)</th><th>启用</th><th>下次运行</th><th>上次任务</th><th>操作</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 日志 -->
+      <section class="panel" id="tab-logs">
+        <div class="card">
+          <h2>运行日志</h2>
+          <div class="filters">
+            <select id="logLevel">
+              <option value="">全部级别</option>
+              <option value="info">info</option>
+              <option value="warn">warn</option>
+              <option value="error">error</option>
+            </select>
+            <button class="btn" id="btnLoadLogs">加载</button>
+          </div>
+          <pre id="logBox" class="logbox"></pre>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

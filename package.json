@@ -1,0 +1,23 @@
+{
+  "name": "lotmi-ops",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lotmi 双店铺跨境电商自动化运营系统（Seller API 适配 + AI 内容优化 + 批量执行 + 调度监控）",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/main.ts serve",
+    "serve": "node src/main.ts serve",
+    "doctor": "node src/main.ts doctor",
+    "probe": "node src/main.ts probe",
+    "sync": "node src/main.ts sync --shop all",
+    "test": "node --test tests/unit.test.ts tests/e2e.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
